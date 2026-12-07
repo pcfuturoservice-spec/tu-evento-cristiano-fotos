@@ -26,6 +26,42 @@ async function body(req){if(!String(req.headers['content-type']).startsWith('app
 function event(e){const v=state.events.find(x=>x.id===e);if(!v)fail(404,'Evento inexistente');return v}
 function field(v,max,required=false){if(typeof v!=='string'||v.length>max||(required&&!v.trim()))fail(400,'Completá los campos correctamente');return v.trim()}
 function photoData(v){if(typeof v!=='string'||v.length>8000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(v))fail(400,'Imagen inválida');const b=Buffer.from(v,'base64');if(b.length>6000000||b.length<12)fail(400,'Imagen inválida');let ext;if(b[0]===255&&b[1]===216&&b[2]===255)ext='jpg';else if(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))ext='png';else if(b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP')ext='webp';else fail(400,'Usá JPG, PNG o WebP');return {b,ext}}
+// ZIP without additional dependencies; original image bytes are preserved.
+const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=(n&1)?(0xedb88320^(n>>>1)):(n>>>1);return n>>>0});
+function crc32(buf){let c=0xffffffff;for(const byte of buf)c=crcTable[(c^byte)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function zipEntries(entries){
+ const chunks=[],central=[];let offset=0,centralSize=0;
+ for(const [name,data] of entries){
+  const n=Buffer.from(name,'utf8'),crc=crc32(data),h=Buffer.alloc(30),c=Buffer.alloc(46);
+  h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(0x800,6);h.writeUInt16LE(33,12);
+  h.writeUInt32LE(crc,14);h.writeUInt32LE(data.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(n.length,26);
+  c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x800,8);c.writeUInt16LE(33,14);
+  c.writeUInt32LE(crc,16);c.writeUInt32LE(data.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+  chunks.push(h,n,data);central.push(c,n);offset+=h.length+n.length+data.length;centralSize+=c.length+n.length;
+ }
+ const end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(centralSize,12);end.writeUInt32LE(offset,16);
+ return {chunks:[...chunks,...central,end],size:offset+centralSize+22};
+}
+function safeMedia(f){return typeof f==='string'&&/^[a-f0-9]{32}\.(jpg|png|webp)$/.test(f)}
+function album(res,ev){
+ const items=state.posts.filter(p=>p.event===ev.id),entries=[],manifest=[];
+ for(const [i,p] of items.entries()){
+  let file=null;
+  if(p.photo){if(!safeMedia(p.photo))fail(500,'Archivo de foto inválido');const full=path.join(mediaDir,p.photo);if(!fs.existsSync(full))fail(409,'Faltan fotos en el servidor. No se generó un álbum incompleto.');file='fotos/'+String(i+1).padStart(3,'0')+'.'+p.photo.split('.').pop();entries.push([file,fs.readFileSync(full)])}
+  manifest.push({nombre:p.name,dedicatoria:p.message,estado:p.state,fecha:p.createdAt,archivo:file});
+ }
+ entries.push(['dedicatorias.json',Buffer.from(JSON.stringify({evento:ev.name,publicaciones:manifest},null,2),'utf8')]);
+ const archive=zipEntries(entries),slug=ev.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'-').slice(0,70)||'evento';
+ res.writeHead(200,{'Content-Type':'application/zip','Content-Length':archive.size,'Content-Disposition':'attachment; filename="album-'+slug+'.zip"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+ // Respect socket backpressure instead of allocating a second complete archive.
+ const stream=require('node:stream').Readable.from(archive.chunks);stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
+}
+function eraseEvent(ev){
+ const items=state.posts.filter(p=>p.event===ev.id);
+ for(const p of items){if(!p.photo)continue;if(!safeMedia(p.photo))fail(500,'Archivo de foto inválido');try{fs.unlinkSync(path.join(mediaDir,p.photo))}catch(err){if(err.code!=='ENOENT')throw err}}
+ state.posts=state.posts.filter(p=>p.event!==ev.id);state.events=state.events.filter(x=>x.id!==ev.id);save();
+ return {ok:true,deleted:items.length};
+}
 const server=http.createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://localhost'), p=u.pathname, get=req.method==='GET', post=req.method==='POST';
  if(post&&req.headers.origin&&req.headers.origin!==base(req))fail(403,'Origen no permitido');
@@ -36,6 +72,8 @@ const server=http.createServer(async(req,res)=>{try{
  if(post&&p==='/api/logout'){sessions.delete(token(req));cookie(res,'',0);return send(res,200,{ok:true})}
  if(get&&p==='/api/events'){mustAdmin(req);return send(res,200,state.events)}
  if(post&&p==='/api/create'){mustAdmin(req);const b=await body(req);if(state.events.length>=100)fail(409,'Límite de eventos de prueba');const e={id:id(),name:field(b.name,100,true)};state.events.push(e);save();return send(res,201,e)}
+ if(get&&p==='/api/album'){mustAdmin(req);return album(res,event(u.searchParams.get('e')))}
+ if(post&&p==='/api/delete-event'){mustAdmin(req);const b=await body(req);const ev=event(b.event);if(b.confirm!==ev.name)fail(400,'El nombre de confirmación no coincide');return send(res,200,eraseEvent(ev))}
  if(get&&p==='/api/event')return send(res,200,event(u.searchParams.get('e')));
  if(get&&p==='/api/qr'){rate(req,'qr',60,60000);let target;try{target=new URL(u.searchParams.get('url')||'')}catch{fail(400,'Enlace inválido')}if(!['https:','http:'].includes(target.protocol)||target.href.length>500||target.pathname!=='/guest'||(!admin(req)&&target.origin!==new URL(base(req)).origin))fail(400,'Enlace inválido');event(target.searchParams.get('e'));return send(res,200,await QR.toBuffer(target.href,{width:500,margin:3,errorCorrectionLevel:'M'}),'image/png')}
  if(get&&p==='/api/posts'){const e=event(u.searchParams.get('e'));const all=u.searchParams.get('all')==='1';if(all)mustAdmin(req);return send(res,200,state.posts.filter(x=>x.event===e.id&&(all||x.state==='approved')))}
