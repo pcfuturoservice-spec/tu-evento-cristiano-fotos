@@ -16,7 +16,7 @@ La pantalla de ingreso se dibuja antes de consultar la sesión y no carga evento
 Node 22. Ejecutar `npm install`, configurar `ADMIN_PASSWORD` en el entorno y ejecutar `npm start`. Abrir http://localhost:3000.
 
 ## Límites del prototipo
-El disco local de Render Free es temporal y se puede perder al reiniciar o suspender. Solo datos ficticios y fotos de prueba con consentimiento. Máximo 100 MB en total, 5.000 publicaciones por evento y fotos hasta 6 MB. No admite videos todavía. Antes de eventos reales, conectar y verificar el almacenamiento persistente y el filtro, y realizar pruebas con la carga prevista.
+El disco local de Render Free es temporal y se puede perder al reiniciar o suspender. Solo datos ficticios y fotos de prueba con consentimiento. Máximo 5 GB en total y 1 GB por evento, 5.000 publicaciones por evento y fotos hasta 6 MB. No admite videos todavía. Antes de eventos reales, conectar y verificar el almacenamiento persistente y el filtro, y realizar pruebas con la carga prevista.
 
 
 ## Actualización: eventos simultáneos, previa y filtro
@@ -27,13 +27,13 @@ Los nuevos grupos se guardan primero como pendientes y cada foto recibe una revi
 
 ### Publicación segura en el servicio existente
 
-1. Antes de cualquier despliegue, respaldar los eventos actuales (IDs, nombres, temas, fondos y álbumes ZIP) desde la versión que sigue funcionando. No cambiar `main` hasta comprobar el respaldo. El redeploy del alojamiento temporal puede borrar todo, incluidos los QR existentes si se pierden sus IDs.
+1. Antes de cualquier despliegue, respaldar los eventos actuales (IDs, nombres, temas, fondos y álbumes ZIP) desde la versión que sigue funcionando. No cambiar `main` hasta comprobar el respaldo, salvo que el dueño autorice descartar los datos actuales. El redeploy del alojamiento temporal puede borrar todo, incluidos los QR existentes si se pierden sus IDs.
 2. Iniciar sesión en Render y verificar el servicio exacto `tu-evento-cristiano-fotos`. El plan Free actual no permite discos persistentes. Cotizar y aprobar el cambio de plan antes de contratarlo; este código no cambia automáticamente el plan ni agrega un disco.
 3. Adjuntar disco en `/var/data` y establecer `DATA_DIR=/var/data/maxlive`, `STORAGE_PERSISTENT=true`. El panel solo muestra almacenamiento permanente configurado cuando el directorio está en otro dispositivo de filesystem. Este indicador no reemplaza la prueba de reinicio. No marcar la variable sin montar el disco.
 4. Configurar `OPENAI_API_KEY` en Environment usando una clave propia; nunca publicarla ni escribirla en el chat. Conservar `ADMIN_PASSWORD`. No registrar cuerpos ni secretos.
 5. Con el respaldo y la configuración verificados, publicar esta rama. Restaurar los datos respaldados conservando sus IDs y referencias antes de compartir QR previos. La migración de los datos existentes no se ejecuta automáticamente.
 6. Probar desde dos teléfonos: eventos separados, fotos limpias, fotos retenidas, aprobar/rechazar manualmente, álbum ZIP, cerrar/reabrir y reiniciar el servicio verificando QR, fondos y fotos. El filtro real requiere credenciales; las pruebas automatizadas simulan la respuesta externa.
 
-Capacidad heredada: 100 MB totales de archivos y 6 MB por foto. Verificar espacio antes del evento; este cambio no promete capacidad ilimitada. El ZIP incluye originales de todos los estados. No reiniciar un evento para liberar espacio sin descargar y comprobar el álbum.
+Capacidad: 5 GB totales de archivos, 1 GB por evento y 6 MB por foto. Adjuntar un disco de al menos 6 GB para dejar margen al estado y metadatos. El álbum ZIP se transmite por partes, sin cargar todas las fotos en memoria. Verificar espacio antes del evento; este cambio no promete capacidad ilimitada. El ZIP incluye originales de todos los estados. No reiniciar un evento para liberar espacio sin descargar y comprobar el álbum.
 
 Pruebas: `npm install`, `npm run check`, `node --test test/*.test.js`. El servidor requiere Node 22 o posterior compatible. No ejecutar el archivo `test/fake-moderation.cjs` en producción.
