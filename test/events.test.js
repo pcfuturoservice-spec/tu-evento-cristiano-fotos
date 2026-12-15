@@ -31,6 +31,15 @@ test('two simultaneous events: QR, independent photos, closure, reset and restar
  const postA=(await op('/api/posts?all=1&e='+a.id)).json[0];
  assert.equal((await op('/api/moderate',{id:postA.id,state:'rejected'})).status,200);
  assert.equal((await fetch(base+'/media/'+postA.photos[0],{headers:{Cookie:opCookie}})).status,200);
+ const downloadPath='/api/photo?name='+postA.photos[0];
+ assert.equal((await fetch(base+downloadPath)).status,401);
+ assert.equal((await fetch(base+downloadPath,{headers:{Cookie:opCookie}})).status,401);
+ const download=await fetch(base+downloadPath,{headers:{Cookie:cookie}});assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);assert.deepEqual(Buffer.from(await download.arrayBuffer()),Buffer.from(png,'base64'));
+ assert.equal((await fetch(base+'/api/photo?name=../state.json',{headers:{Cookie:cookie}})).status,404);
+ const approvedZip=Buffer.from(await (await fetch(base+'/api/album?approved=1&e='+a.id,{headers:{Cookie:cookie}})).arrayBuffer());
+ assert.equal(approvedZip.includes(Buffer.from(postA.id+'-1.png')),false);
+ const allZip=Buffer.from(await (await fetch(base+'/api/album?e='+a.id,{headers:{Cookie:cookie}})).arrayBuffer());
+ assert.equal(allZip.includes(Buffer.from(postA.id+'-1.png')),true);
  await api('/api/moderate',{id:postA.id,state:'approved'});
  await api('/api/post',{event:b.id,name:'Otro',message:'Privado',consent:true},false);
  const postB=(await api('/api/posts?all=1&e='+b.id)).json[0];
