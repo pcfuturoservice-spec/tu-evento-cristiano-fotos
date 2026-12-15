@@ -37,3 +37,11 @@ Los nuevos grupos se guardan primero como pendientes y cada foto recibe una revi
 Capacidad: 5 GB totales de archivos, 1 GB por evento y 6 MB por foto. Adjuntar un disco de al menos 6 GB para dejar margen al estado y metadatos. El álbum ZIP se transmite por partes, sin cargar todas las fotos en memoria. Verificar espacio antes del evento; este cambio no promete capacidad ilimitada. El ZIP incluye originales de todos los estados. No reiniciar un evento para liberar espacio sin descargar y comprobar el álbum.
 
 Pruebas: `npm install`, `npm run check`, `node --test test/*.test.js`. El servidor requiere Node 22 o posterior compatible. No ejecutar el archivo `test/fake-moderation.cjs` en producción.
+
+## Operador del salón y pantalla (actualización)
+
+El administrador crea o renueva un acceso por evento desde «Acceso del salón». La clave aleatoria se muestra solo al crearla; se guarda derivada con scrypt y sal aleatoria. El operador ingresa en `/operator`, modera únicamente el evento asignado y abre su pantalla. No puede crear eventos, cambiar fondos, descargar álbumes, reiniciar ni crear accesos. «Cerrar acceso del salón» invalida la credencial y sus sesiones en el servidor; panel y pantalla comprueban el acceso cada tres segundos. Renovar invalida el acceso anterior. Las sesiones duran doce horas y se cierran tras reiniciar el servidor; las credenciales vigentes persisten con el estado. Los enlaces públicos de invitados y pantalla siguen siendo públicos como antes.
+
+La pantalla elimina el encabezado de marca, amplía fotos completas sin recortarlas y conserva el fondo del evento. La franja derecha muestra QR de invitados arriba, nombre del evento al medio y publicidad con QR de WhatsApp abajo (https://wa.me/5491122379069). El botón de pantalla completa aparece al mover el puntero o enfocarlo. Cambios guardados al fondo se reflejan en la proyección en la siguiente actualización. La altura de dedicatorias largas queda limitada y puede desplazarse para no reducir toda la foto.
+
+Validación: pruebas de permisos por evento, moderación, revocación, bloqueo de funciones administrativas, credenciales privadas y QR de WhatsApp, además de pruebas existentes de persistencia y separación entre eventos. Publicar siguiendo el procedimiento de respaldo y verificación del servicio existente indicado arriba.
