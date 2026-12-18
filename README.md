@@ -37,3 +37,20 @@ Los nuevos grupos se guardan primero como pendientes y cada foto recibe una revi
 Capacidad: 5 GB totales de archivos, 1 GB por evento y 6 MB por foto. Adjuntar un disco de al menos 6 GB para dejar margen al estado y metadatos. El álbum ZIP se transmite por partes, sin cargar todas las fotos en memoria. Verificar espacio antes del evento; este cambio no promete capacidad ilimitada. El ZIP incluye originales de todos los estados. No reiniciar un evento para liberar espacio sin descargar y comprobar el álbum.
 
 Pruebas: `npm install`, `npm run check`, `node --test test/*.test.js`. El servidor requiere Node 22 o posterior compatible. No ejecutar el archivo `test/fake-moderation.cjs` en producción.
+
+## Operador del salón y pantalla (actualización)
+
+El administrador crea o renueva un acceso por evento desde «Acceso del salón». La clave aleatoria se muestra solo al crearla; se guarda derivada con scrypt y sal aleatoria. El operador ingresa en `/operator`, modera únicamente el evento asignado y abre su pantalla. No puede crear eventos, cambiar fondos, descargar álbumes, reiniciar ni crear accesos. «Cerrar acceso del salón» invalida la credencial y sus sesiones en el servidor; panel y pantalla comprueban el acceso cada tres segundos. Renovar invalida el acceso anterior. Las sesiones duran doce horas y se cierran tras reiniciar el servidor; las credenciales vigentes persisten con el estado. Los enlaces públicos de invitados y pantalla siguen siendo públicos como antes.
+
+La pantalla elimina el encabezado de marca, amplía fotos completas sin recortarlas y conserva el fondo del evento. La franja derecha muestra QR de invitados arriba, nombre del evento al medio y publicidad con QR de WhatsApp abajo (https://wa.me/5491122379069). El botón de pantalla completa aparece al mover el puntero o enfocarlo. Cambios guardados al fondo se reflejan en la proyección en la siguiente actualización. La altura de dedicatorias largas queda limitada y puede desplazarse para no reducir toda la foto.
+
+Validación: pruebas de permisos por evento, moderación, revocación, bloqueo de funciones administrativas, credenciales privadas y QR de WhatsApp, además de pruebas existentes de persistencia y separación entre eventos. Publicar siguiendo el procedimiento de respaldo y verificación del servicio existente indicado arriba.
+
+
+## Mosaico móvil y descarga de fotos
+
+Administrador y operador ven mosaico de dos columnas en celular (opción de tres), filtros por estado y orden por fecha. Tocar una miniatura abre la foto completa con botones de aceptar/rechazar. Una barra lateral permite desplazarse por la galería y saltar al principio o al final. El refresco periódico conserva la galería si no cambió su contenido.
+
+Solo el administrador tiene descarga individual y «Compartir foto» mediante el menú nativo del dispositivo, cuando el navegador permite compartir archivos. Si no lo permite, se indica guardar la foto y compartir desde Archivos. El ZIP completo sigue incluyendo todos los estados; «Descargar aprobadas» contiene solo las aprobadas y sus mensajes. Las descargas no se importan automáticamente a la galería del celular: el ZIP debe extraerse desde Archivos. Las fotos del servidor no se borran al descargarlas.
+
+El operador puede aceptar/rechazar pendientes sin aprobación adicional del administrador. El análisis visual para determinar pertenencia al evento y el soporte de video permanecen pendientes.
